@@ -21,7 +21,8 @@ body{background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothi
 h1{font-size:20px;margin:4px 0 14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:600px){.stats{grid-template-columns:repeat(3,1fr)}}
+[hidden]{display:none!important}
 .stat{padding:2px 4px}
 .stat .l{font-size:12px;color:var(--sub)}
 .stat .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -38,6 +39,9 @@ button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:70
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}
 .seg button{border:0;border-radius:0;min-height:34px;padding:0 12px;font-size:13px}
 .seg button.on{background:var(--acc);color:#fff}
+.seg.vt{display:flex;width:100%;margin-bottom:12px;background:var(--card)}
+.seg.vt button{flex:1;min-height:42px;font-size:15px;font-weight:700}
+th small,td small{font-size:11px;color:var(--sub);font-weight:400}
 @media (prefers-color-scheme:dark){.seg button.on{color:#062b27}}
 canvas{width:100%;height:260px;display:block}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:6px}
@@ -80,22 +84,24 @@ details summary{cursor:pointer;font-size:14px}
   <div class="msg" id="msg"></div>
 </div>
 
+<div class="seg vt" id="view">
+  <button data-v="d" class="on">日別</button><button data-v="w">週平均</button>
+</div>
+
 <div class="card">
   <div class="seg" id="range">
     <button data-r="30" class="on">30日</button><button data-r="90">90日</button><button data-r="0">全期間</button>
   </div>
-  <canvas id="c" role="img" aria-label="体重の推移グラフ"></canvas>
-  <div class="legend">
-    <span><i style="border-color:var(--sub)"></i>毎日の体重</span>
-    <span><i style="border-color:var(--acc)"></i>7日移動平均</span>
-    <span><i style="border-color:var(--acc2);border-top-style:dashed"></i>基準</span>
-    <span><i style="border-color:var(--ok);border-top-style:dotted"></i>目標</span>
+  <div class="seg" id="rangeW" hidden>
+    <button data-r="8" class="on">8週</button><button data-r="26">26週</button><button data-r="0">全期間</button>
   </div>
+  <canvas id="c" role="img" aria-label="体重の推移グラフ"></canvas>
+  <div class="legend" id="legend"></div>
 </div>
 
 <div class="card">
   <table>
-    <thead><tr><th>日付</th><th>体重</th><th>前日比</th><th>基準比</th><th></th></tr></thead>
+    <thead id="thead"></thead>
     <tbody id="rows"></tbody>
   </table>
   <div class="tools"><button id="more">すべて表示</button></div>
@@ -166,11 +172,47 @@ function renderStats(){
    '<div class="stat"><div class="l">最新 ('+last.slice(5).replace('-','/')+')</div><div class="v">'+f(lw)+'<small>kg</small></div></div>'+
    '<div class="stat"><div class="l">基準からの変化</div><div class="v '+(fromBase<=0?'ok':'ng')+'">'+sign(fromBase)+'<small>kg</small></div></div>'+
    '<div class="stat"><div class="l">目標まであと</div><div class="v">'+(toTarget>0?f(toTarget):'達成')+(toTarget>0?'<small>kg</small>':'')+'</div></div>'+
-   '<div class="stat"><div class="l">7日移動平均</div><div class="v">'+f(m7)+'<small>kg</small></div></div>';
+   '<div class="stat"><div class="l">7日移動平均</div><div class="v">'+f(m7)+'<small>kg</small></div></div>'+
+   weekStats();
+}
+function weekStats(){
+  var wk=weeks();if(!wk.length)return '';
+  var cur=wk[wk.length-1],prev=wk[wk.length-2];
+  var isNow=cur.sn===todayN()-((new Date().getDay()+6)%7);
+  var h='<div class="stat"><div class="l">'+(isNow?'今週':'直近週')+'の平均（'+cur.c+'日分）</div><div class="v">'+f(cur.avg)+'<small>kg</small></div></div>';
+  if(prev){var d=cur.avg-prev.avg;h+='<div class="stat"><div class="l">前週平均比</div><div class="v '+(d<=0?'ok':'ng')+'">'+sign(d)+'<small>kg</small></div></div>';}
+  else h+='<div class="stat"><div class="l">前週平均比</div><div class="v">–</div></div>';
+  return h;
 }
 
-var showAll=false;
+// 週平均（月曜始まり・その週に記録のある日の平均）
+function todayN(){return dayN(ymd(new Date()));}
+function wlabel(n){var q=new Date(1970,0,1+n);return (q.getMonth()+1)+'/'+q.getDate();}
+function weeks(){
+  var m={};
+  sorted().forEach(function(k){
+    var d=pd(k),n=dayN(k),s=n-((d.getDay()+6)%7),w=st.entries[k];
+    var o=m[s]||(m[s]={sn:s,sum:0,c:0,lo:1e9,hi:-1e9});
+    o.sum+=w;o.c++;if(w<o.lo)o.lo=w;if(w>o.hi)o.hi=w;
+  });
+  return Object.keys(m).map(Number).sort(function(a,b){return a-b;}).map(function(s){var o=m[s];o.avg=o.sum/o.c;o.part=o.sn+6>=todayN();return o;});
+}
+
+var showAll=false,view='d',weekRange=8;
+function renderWeekRows(){
+  $('thead').innerHTML='<tr><th>週（月〜日）</th><th>平均</th><th>前週比</th><th>基準比</th><th>記録</th></tr>';
+  var wk=weeks().reverse(),out=[],lim=showAll?wk.length:14;
+  for(var i=0;i<Math.min(lim,wk.length);i++){
+    var o=wk[i],pv=wk[i+1],dd=pv?o.avg-pv.avg:null,db=o.avg-st.baseW;
+    out.push('<tr><td>'+wlabel(o.sn)+'〜'+wlabel(o.sn+6)+(o.part?' <small>途中</small>':'')+'</td><td>'+f(o.avg)+'</td><td class="'+(dd!==null&&dd<=0?'ok':'ng')+'">'+(dd===null?'–':sign(dd))+'</td><td class="'+(db<=0?'ok':'ng')+'">'+sign(db)+'</td><td>'+o.c+'日</td></tr>');
+  }
+  $('rows').innerHTML=out.join('');
+  $('more').textContent=showAll?'直近14週のみ表示':'すべて表示';
+  $('more').style.display=wk.length>14?'':'none';
+}
 function renderRows(){
+  if(view==='w'){renderWeekRows();return;}
+  $('thead').innerHTML='<tr><th>日付</th><th>体重</th><th>前日比</th><th>基準比</th><th></th></tr>';
   var ks=sorted().reverse(),out=[];
   var lim=showAll?ks.length:14;
   for(var i=0;i<Math.min(lim,ks.length);i++){
@@ -190,6 +232,7 @@ function drawChart(){
   var c=$('c'),dpr=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
   c.width=W*dpr;c.height=H*dpr;
   var g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  if(view==='w'){drawWeekChart(g,W,H);return;}
   var ks=sorted();if(!ks.length)return;
   var mv=ma(ks),all=ks.map(function(k,i){return{n:dayN(k),w:st.entries[k],m:mv[i]};});
   var endN=all[all.length-1].n,startN=rangeDays?endN-rangeDays+1:all[0].n;
@@ -218,7 +261,53 @@ function drawChart(){
   pts.forEach(function(p,i){i?g.lineTo(X(p.n),Y(p.m)):g.moveTo(X(p.n),Y(p.m));});g.stroke();
 }
 
-function renderAll(){renderStats();renderRows();drawChart();$('bw').value=st.baseW;$('bd').value=st.baseD;$('tw').value=st.target;}
+function drawWeekChart(g,W,H){
+  var wk=weeks();if(!wk.length)return;
+  var pts=weekRange?wk.slice(-weekRange):wk,len=pts.length;
+  var lo=Math.min(st.target,st.baseW>0?st.baseW:1e9,Math.min.apply(null,pts.map(function(o){return o.lo;})))-0.8;
+  var hi=Math.max(st.baseW,Math.max.apply(null,pts.map(function(o){return o.hi;})))+0.8;
+  var L=40,R=14,T=18,B=24,pw=W-L-R,ph=H-T-B;
+  function X(i){return len===1?L+pw/2:L+12+i*(pw-24)/(len-1);}
+  function Y(w){return T+(hi-w)/(hi-lo)*ph;}
+  g.font='11px sans-serif';g.textBaseline='middle';
+  var step=(hi-lo)>8?2:1;
+  g.strokeStyle=cv('--grid');g.fillStyle=cv('--sub');g.lineWidth=1;g.textAlign='right';
+  for(var y=Math.ceil(lo/step)*step;y<=hi;y+=step){g.beginPath();g.moveTo(L,Y(y));g.lineTo(W-R,Y(y));g.stroke();g.fillText(y,L-6,Y(y));}
+  g.textAlign='center';g.textBaseline='top';
+  var tick=Math.max(1,Math.ceil(len/6));
+  for(var i=len-1;i>=0;i-=tick){g.fillText(wlabel(pts[i].sn),X(i),H-B+6);}
+  function hline(w,col,dash){if(w<lo||w>hi)return;g.save();g.strokeStyle=col;g.lineWidth=1.5;g.setLineDash(dash);g.beginPath();g.moveTo(L,Y(w));g.lineTo(W-R,Y(w));g.stroke();g.restore();}
+  hline(st.baseW,cv('--acc2'),[6,4]);hline(st.target,cv('--ok'),[2,3]);
+  // 週内の最小〜最大
+  g.save();g.globalAlpha=0.28;g.strokeStyle=cv('--acc');g.lineWidth=8;g.lineCap='round';
+  pts.forEach(function(o,i){g.beginPath();g.moveTo(X(i),Y(o.lo));g.lineTo(X(i),Y(o.hi));g.stroke();});g.restore();
+  // 週平均の折れ線
+  g.lineJoin='round';g.strokeStyle=cv('--acc');g.lineWidth=2.5;g.beginPath();
+  pts.forEach(function(o,i){i?g.lineTo(X(i),Y(o.avg)):g.moveTo(X(i),Y(o.avg));});g.stroke();
+  pts.forEach(function(o,i){
+    g.beginPath();g.arc(X(i),Y(o.avg),4,0,7);
+    g.fillStyle=o.part?cv('--card'):cv('--acc');g.fill();
+    if(o.part){g.strokeStyle=cv('--acc');g.lineWidth=2;g.stroke();}
+  });
+  if(len<=8){
+    g.fillStyle=cv('--ink');g.textAlign='center';
+    pts.forEach(function(o,i){
+      var up=Y(o.hi)-12>T;g.textBaseline=up?'bottom':'top';
+      g.fillText(f(o.avg),X(i),up?Y(o.hi)-6:Y(o.lo)+6);
+    });
+  }
+}
+var LEG_D='<span><i style="border-color:var(--sub)"></i>毎日の体重</span><span><i style="border-color:var(--acc)"></i>7日移動平均</span><span><i style="border-color:var(--acc2);border-top-style:dashed"></i>基準</span><span><i style="border-color:var(--ok);border-top-style:dotted"></i>目標</span>';
+var LEG_W='<span><i style="border-color:var(--acc)"></i>週平均</span><span><i style="border-color:var(--acc);opacity:.3;border-top-width:7px"></i>週内の最小〜最大</span><span>○ 今週（途中）</span><span><i style="border-color:var(--acc2);border-top-style:dashed"></i>基準</span><span><i style="border-color:var(--ok);border-top-style:dotted"></i>目標</span>';
+function setView(){
+  [].forEach.call($('view').children,function(x){x.classList.toggle('on',x.dataset.v===view);});
+  $('range').hidden=view==='w';$('rangeW').hidden=view!=='w';
+  $('legend').innerHTML=view==='w'?LEG_W:LEG_D;
+  $('c').setAttribute('aria-label',view==='w'?'週平均体重の推移グラフ':'体重の推移グラフ');
+  showAll=false;renderRows();drawChart();
+}
+
+function renderAll(){renderStats();renderRows();drawChart();$('legend').innerHTML=view==='w'?LEG_W:LEG_D;$('bw').value=st.baseW;$('bd').value=st.baseD;$('tw').value=st.target;}
 
 // 入力
 $('d').value=ymd(new Date());
@@ -240,6 +329,10 @@ $('more').onclick=function(){showAll=!showAll;renderRows();};
 $('range').onclick=function(e){var b=e.target.closest('button');if(!b)return;
   [].forEach.call($('range').children,function(x){x.classList.remove('on');});b.classList.add('on');
   rangeDays=parseInt(b.dataset.r,10);drawChart();};
+$('view').onclick=function(e){var b=e.target.closest('button');if(!b)return;view=b.dataset.v;setView();};
+$('rangeW').onclick=function(e){var b=e.target.closest('button');if(!b)return;
+  [].forEach.call($('rangeW').children,function(x){x.classList.remove('on');});b.classList.add('on');
+  weekRange=parseInt(b.dataset.r,10);drawChart();};
 // 設定
 function setCfg(){var a=parseFloat($('bw').value),t=parseFloat($('tw').value);
   if(!isNaN(a))st.baseW=a;if(!isNaN(t))st.target=t;if($('bd').value)st.baseD=$('bd').value;save();renderAll();fsWrite({baseW:st.baseW,baseD:st.baseD,target:st.target});}
