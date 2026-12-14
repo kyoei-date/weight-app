@@ -17,7 +17,20 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;line-height:1.6;padding:16px;padding-bottom:40px}
-.wrap{max-width:760px;margin:0 auto}
+.wrap{max-width:none;margin:0 auto;display:flex;flex-direction:column}
+.cols,.colL,.colR{display:contents}
+#inputCard{order:1}#view{order:2}#chartCard{order:3}#tableCard{order:4}#setCard{order:5}
+@media(min-width:700px) and (max-width:999px){.wrap{max-width:760px}}
+@media(min-width:1000px){
+  body{padding:24px 32px 48px}
+  h1{font-size:24px}
+  .stats{grid-template-columns:repeat(6,1fr)}
+  .stat .v{font-size:28px}
+  .cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(380px,2fr);gap:16px;align-items:start}
+  .colL,.colR{display:block;min-width:0}
+  .colL{position:sticky;top:16px}
+  canvas{height:clamp(300px,55vh,640px)}
+}
 h1{font-size:20px;margin:4px 0 14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -75,20 +88,13 @@ details summary{cursor:pointer;font-size:14px}
 
 <div class="card stats" id="stats"></div>
 
-<div class="card">
-  <div class="row">
-    <div><label for="d">日付</label><input type="date" id="d"></div>
-    <div><label for="w">体重 (kg)</label><input type="number" id="w" step="0.05" inputmode="decimal" placeholder="77.50"></div>
-    <button class="p" id="save">記録する</button>
-  </div>
-  <div class="msg" id="msg"></div>
-</div>
-
+<div class="cols">
+<div class="colL">
 <div class="seg vt" id="view">
   <button data-v="d" class="on">日別</button><button data-v="w">週平均</button>
 </div>
 
-<div class="card">
+<div class="card" id="chartCard">
   <div class="seg" id="range">
     <button data-r="30" class="on">30日</button><button data-r="90">90日</button><button data-r="0">全期間</button>
   </div>
@@ -99,7 +105,18 @@ details summary{cursor:pointer;font-size:14px}
   <div class="legend" id="legend"></div>
 </div>
 
-<div class="card">
+</div>
+<div class="colR">
+<div class="card" id="inputCard">
+  <div class="row">
+    <div><label for="d">日付</label><input type="date" id="d"></div>
+    <div><label for="w">体重 (kg)</label><input type="number" id="w" step="0.05" inputmode="decimal" placeholder="77.50"></div>
+    <button class="p" id="save">記録する</button>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div class="card" id="tableCard">
   <table>
     <thead id="thead"></thead>
     <tbody id="rows"></tbody>
@@ -107,7 +124,7 @@ details summary{cursor:pointer;font-size:14px}
   <div class="tools"><button id="more">すべて表示</button></div>
 </div>
 
-<div class="card">
+<div class="card" id="setCard">
   <details>
     <summary>設定・バックアップ</summary>
     <div class="set">
@@ -124,6 +141,8 @@ details summary{cursor:pointer;font-size:14px}
     </div>
     <div class="note">記録はログイン中のアカウントのFirebase（Firestore）に保存され、同じアカウントでログインした端末間で自動的に同期されます。通信できないときも端末に保存され、復旧後に反映されます。CSVは「日付,体重」の2列（例: 2026-11-12,77.70）です。</div>
   </details>
+</div>
+</div>
 </div>
 </div>
 
