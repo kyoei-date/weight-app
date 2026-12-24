@@ -109,7 +109,7 @@ details summary{cursor:pointer;font-size:14px}
 <div class="colR">
 <div class="card" id="inputCard">
   <div class="row">
-    <div><label for="d">日付</label><input type="date" id="d"></div>
+    <div><label for="d">日付 <span id="dw"></span></label><input type="date" id="d"></div>
     <div><label for="w">体重 (kg)</label><input type="number" id="w" step="0.05" inputmode="decimal" placeholder="77.50"></div>
     <button class="p" id="save">記録する</button>
   </div>
@@ -157,6 +157,8 @@ var KEY='weightlog_v1';
 var SEED={};
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function pd(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);}
+function wd(s){return s?'('+'日月火水木金土'.charAt(pd(s).getDay())+')':'';}
+function showWd(){$('dw').textContent=wd($('d').value);}
 function dayN(s){return Math.round(pd(s).getTime()/86400000);}
 function seedEntries(){var e={};Object.keys(SEED).forEach(function(k){var s=pd(k);SEED[k].forEach(function(v,i){var d=new Date(s.getFullYear(),s.getMonth(),s.getDate()+i);e[ymd(d)]=v;});});return e;}
 
@@ -238,7 +240,7 @@ function renderRows(){
     var k=ks[i],w=st.entries[k],prev=ks[i+1]!==undefined?st.entries[ks[i+1]]:null;
     var dd=prev===null?'–':sign(w-prev);
     var db=sign(w-st.baseW);
-    out.push('<tr><td>'+k.slice(5).replace('-','/')+'</td><td>'+f(w)+'</td><td class="'+(prev!==null&&w-prev<=0?'ok':'ng')+'">'+dd+'</td><td class="'+(w-st.baseW<=0?'ok':'ng')+'">'+db+'</td><td><button data-e="'+k+'">編集</button> <button data-x="'+k+'">削除</button></td></tr>');
+    out.push('<tr><td style="white-space:nowrap">'+k.slice(5).replace('-','/')+wd(k)+'</td><td>'+f(w)+'</td><td class="'+(prev!==null&&w-prev<=0?'ok':'ng')+'">'+dd+'</td><td class="'+(w-st.baseW<=0?'ok':'ng')+'">'+db+'</td><td><button data-e="'+k+'">編集</button> <button data-x="'+k+'">削除</button></td></tr>');
   }
   $('rows').innerHTML=out.join('');
   $('more').textContent=showAll?'直近14日のみ表示':'すべて表示';
@@ -329,20 +331,20 @@ function setView(){
 function renderAll(){renderStats();renderRows();drawChart();$('legend').innerHTML=view==='w'?LEG_W:LEG_D;$('bw').value=st.baseW;$('bd').value=st.baseD;$('tw').value=st.target;}
 
 // 入力
-$('d').value=ymd(new Date());
+$('d').value=ymd(new Date());showWd();$('d').oninput=showWd;
 $('save').onclick=function(){
   var d=$('d').value,w=parseFloat($('w').value);
   if(!d||isNaN(w)||w<20||w>300){msg('日付と体重（20〜300kg）を入力してください。');return;}
   var ex=st.entries[d]!==undefined;
   st.entries[d]=Math.round(w*100)/100;save();var ew={};ew[d]=st.entries[d];fsWrite({entries:ew});
-  $('w').value='';msg(d.slice(5).replace('-','/')+' の体重 '+f(w)+'kg を'+(ex?'更新':'記録')+'しました。');
+  $('w').value='';msg(d.slice(5).replace('-','/')+wd(d)+' の体重 '+f(w)+'kg を'+(ex?'更新':'記録')+'しました。');
   renderAll();
 };
 $('w').addEventListener('keydown',function(e){if(e.key==='Enter')$('save').click();});
 $('rows').onclick=function(e){
   var b=e.target.closest('button');if(!b)return;
-  if(b.dataset.e){$('d').value=b.dataset.e;$('w').value=st.entries[b.dataset.e];$('w').focus();msg('値を修正して「記録する」を押してください。');}
-  if(b.dataset.x&&confirm(b.dataset.x+' の記録を削除しますか？')){var xk=b.dataset.x;delete st.entries[xk];save();renderAll();var ed={};ed[xk]=firebase.firestore.FieldValue.delete();fsWrite({entries:ed});}
+  if(b.dataset.e){$('d').value=b.dataset.e;showWd();$('w').value=st.entries[b.dataset.e];$('w').focus();msg('値を修正して「記録する」を押してください。');}
+  if(b.dataset.x&&confirm(b.dataset.x+wd(b.dataset.x)+' の記録を削除しますか？')){var xk=b.dataset.x;delete st.entries[xk];save();renderAll();var ed={};ed[xk]=firebase.firestore.FieldValue.delete();fsWrite({entries:ed});}
 };
 $('more').onclick=function(){showAll=!showAll;renderRows();};
 $('range').onclick=function(e){var b=e.target.closest('button');if(!b)return;
